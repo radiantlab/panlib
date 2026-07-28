@@ -1,3 +1,21 @@
+> **Note — this fork adds cross-compilation support.**
+> Upstream panlib can only be built for the machine it is built on. This fork
+> fixes that so the library builds for **WebAssembly (Emscripten)** and for
+> **macOS universal** binaries:
+> - `ExternalProject_Add(libjpeg-turbo)` now forwards the toolchain file, build
+>   type, `CMAKE_OSX_*` and MSVC runtime settings. Without this libjpeg was always
+>   built for the host, so a universal link failed and a wasm link got a native `.a`.
+> - `CMAKE_CROSSCOMPILING` is no longer forced OFF under Emscripten, which
+>   genuinely *is* cross-compiling.
+> - `rmdirectory.c` no longer needs the BSD-only `d_namlen`.
+> - New `PANLIB_JPEG_REPRODUCIBLE_DCT` option (default OFF) selects the integer
+>   JPEG IDCT, making decoding bit-identical across architectures. The default
+>   `JDCT_FLOAT` decodes 1-3 levels (of 255) differently between a native and a
+>   wasm build.
+>
+> None of these are wasm-specific hacks and all are intended for upstreaming.
+> See `doc/WASM.md` in the [hdrgen fork](https://github.com/adulbrich/hdrgen).
+
 # panlib
 The Pancine library consists of over 30 headers and 75 program modules,
 with a mixture of C and C++ interfaces.

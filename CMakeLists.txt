@@ -62,7 +62,12 @@ set(lerc OFF CACHE BOOL "" FORCE)
 set(lzma OFF CACHE BOOL "" FORCE)
 set(webp OFF CACHE BOOL "" FORCE)
 set(zstd OFF CACHE BOOL "" FORCE)
-set(CMAKE_CROSSCOMPILING OFF CACHE BOOL "" FORCE)
+# libtiff misdetects a macOS universal build as cross-compiling and skips checks
+# it needs, so we clear the flag there. Emscripten genuinely IS cross-compiling:
+# forcing this OFF makes libtiff try to run wasm test binaries on the host.
+if(NOT EMSCRIPTEN)
+    set(CMAKE_CROSSCOMPILING OFF CACHE BOOL "" FORCE)
+endif()
 add_subdirectory(external/libtiff)
 
 set(LIBJPEG_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/external/libjpeg-turbo)
@@ -82,6 +87,39 @@ else()
     endif()
 endif()
 
+# ExternalProject runs a separate cmake process that inherits NOTHING from this
+# cache. Every property that decides what machine we are building for has to be
+# forwarded by hand, or libjpeg comes out for the host and the link fails with
+# "found architecture 'arm64', required architecture 'x86_64'" (or, under
+# Emscripten, a native .a that wasm-ld cannot read).
+set(LIBJPEG_FORWARDED_ARGS "")
+foreach(_var
+        CMAKE_TOOLCHAIN_FILE
+        CMAKE_BUILD_TYPE
+        CMAKE_OSX_ARCHITECTURES
+        CMAKE_OSX_DEPLOYMENT_TARGET
+        CMAKE_OSX_SYSROOT
+        CMAKE_MSVC_RUNTIME_LIBRARY
+        # Carries ABI-affecting flags such as -sMEMORY64=1, which must apply to
+        # every object in the final link or wasm-ld rejects the mismatch.
+        CMAKE_C_FLAGS
+        CMAKE_CXX_FLAGS)
+    if(DEFINED ${_var} AND NOT "${${_var}}" STREQUAL "")
+        list(APPEND LIBJPEG_FORWARDED_ARGS "-D${_var}=${${_var}}")
+    endif()
+endforeach()
+
+if(MSVC)
+    # CMAKE_MSVC_RUNTIME_LIBRARY is only honoured under CMP0091 NEW, and policy
+    # settings do not cross the ExternalProject boundary either.
+    list(APPEND LIBJPEG_FORWARDED_ARGS -DCMAKE_POLICY_DEFAULT_CMP0091=NEW)
+endif()
+
+if(EMSCRIPTEN)
+    # No x86/NEON intrinsics under wasm, and the CLI tools link host-only code.
+    list(APPEND LIBJPEG_FORWARDED_ARGS -DWITH_SIMD=OFF -DENABLE_EXECUTABLES=OFF)
+endif()
+
 ExternalProject_Add(libjpeg-turbo
     SOURCE_DIR ${LIBJPEG_SOURCE_DIR}
     BINARY_DIR ${LIBJPEG_BINARY_DIR}
@@ -91,6 +129,9 @@ ExternalProject_Add(libjpeg-turbo
         -DENABLE_SHARED=OFF
         -DCMAKE_INSTALL_PREFIX=${LIBJPEG_INSTALL_DIR}
         -DCMAKE_POSITION_INDEPENDENT_CODE=ON
+        ${LIBJPEG_FORWARDED_ARGS}
+    BUILD_BYPRODUCTS
+        ${LIBJPEG_INSTALL_DIR}/lib${LIB_SUFFIX}/${CMAKE_STATIC_LIBRARY_PREFIX}${JPEG_LIBRARY_NAME}${CMAKE_STATIC_LIBRARY_SUFFIX}
 )
 
 # Create imported target for libjpeg
@@ -190,3 +231,22 @@ add_library(pan STATIC ${SOURCES})
 add_dependencies(pan libjpeg-turbo)
 target_link_libraries(pan PRIVATE cpprad rtrad OpenEXR tiff jpeg)
 target_include_directories(pan PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${RAD_COMMON_DIR} ${LIBJPEG_INCLUDE_DIR} ${LIBJPEG_SOURCE_DIR}/src ${LIBJPEG_BINARY_DIR} ${OPENEXR_INCLUDE_DIR} ${IMATH_INCLUDE_DIR} ${CMAKE_CURRENT_BINARY_DIR})
+
+# JDCT_FLOAT decodes differently depending on the compiler's floating point --
+# measurably so between a native and an Emscripten build. Off by default so
+# existing output is unchanged; turn on when native/wasm parity matters more
+# than matching historical results.
+option(PANLIB_JPEG_REPRODUCIBLE_DCT
+       "Use the integer JPEG IDCT so decoding is bit-identical across architectures" OFF)
+if(PANLIB_JPEG_REPRODUCIBLE_DCT)
+    target_compile_definitions(pan PRIVATE PANLIB_JPEG_DCT_METHOD=JDCT_ISLOW)
+endif()
+
+if(EMSCRIPTEN)
+    # cache.cpp defaults USE_MMAP to 32000 on every non-Windows platform. Under
+    # Emscripten, mmap()ing a file is emulated by reading the whole object into
+    # the heap, and the emulation never releases it -- which defeats the LRU
+    # eviction in CacheTab::CheckBudget() that makes hdrgen out-of-core at all.
+    # Force the read/write path so the -m budget is actually honoured.
+    target_compile_definitions(pan PRIVATE USE_MMAP=0)
+endif()

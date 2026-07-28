@@ -290,7 +290,21 @@ JPEGReader::JPstart(bool getHDR)
 {
 	if (state != JPSstart)			// must be in start state!
 		return false;
-	jhinf.cinfo.dct_method = JDCT_FLOAT;
+					/* JDCT_FLOAT is nominally the most
+					 * accurate, but its result depends on
+					 * the compiler's floating point: the
+					 * same JPEG decodes 1-3 levels (of 255)
+					 * differently between a native and an
+					 * Emscripten build, which is enough to
+					 * move merged HDR output by ~1.7%.
+					 * Define PANLIB_JPEG_DCT_METHOD as
+					 * JDCT_ISLOW for bit-reproducible
+					 * decoding across architectures.
+					 */
+#ifndef PANLIB_JPEG_DCT_METHOD
+#define PANLIB_JPEG_DCT_METHOD	JDCT_FLOAT
+#endif
+	jhinf.cinfo.dct_method = PANLIB_JPEG_DCT_METHOD;
 	if (getHDR && !HasHDR())
 		return false;
 						// our code needs scale_num=1

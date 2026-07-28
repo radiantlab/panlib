@@ -18,8 +18,11 @@
 #include <dirent.h>
 #include <sys/param.h>
 
+				/* glibc defines this for us; d_namlen is a BSD
+				 * extension that musl (and so Emscripten) lacks,
+				 * so fall back on the portable spelling */
 #ifndef _D_ALLOC_NAMLEN
-#define _D_ALLOC_NAMLEN(d)	((d)->d_namlen + 1)
+#define _D_ALLOC_NAMLEN(d)	(strlen((d)->d_name) + 1)
 #endif
 
 				/* recursive directory removal (private) */
