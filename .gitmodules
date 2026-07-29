@@ -1,6 +1,6 @@
 [submodule "external/radiance"]
 	path = external/radiance
-	url = https://github.com/lbnl-eta/radiance
+	url = https://github.com/radiantlab/Radiance
 	branch = master
 [submodule "external/libjpeg-turbo"]
 	path = external/libjpeg-turbo
