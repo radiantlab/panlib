@@ -42,6 +42,11 @@ set(OPENEXR_BUILD_EXAMPLES FALSE)
 set(OPENEXR_BUILD_TOOLS FALSE)
 # Let OpenEXR handle Imath configuration
 set(OPENEXR_FORCE_INTERNAL_IMATH ON)
+# OpenEXR downloads these from their main branches by default, so two builds of
+# one commit could differ. libdeflate stays at v1.26: later releases need C11
+# atomics, which OpenEXR's build does not turn on for MSVC.
+set(OPENEXR_IMATH_TAG "v3.2.3" CACHE STRING "Imath version OpenEXR downloads")
+set(OPENEXR_DEFLATE_TAG "v1.26" CACHE STRING "libdeflate version OpenEXR downloads")
 add_subdirectory(${OPENEXR_DIR})
 
 # Set include directories for OpenEXR and Imath
