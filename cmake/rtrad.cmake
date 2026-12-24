@@ -76,6 +76,7 @@ set(rtrad_SOURCES
   ${RADIANCE_COMMON_DIR}/portio.c
   ${RADIANCE_COMMON_DIR}/process.c
   ${RADIANCE_COMMON_DIR}/quit.c
+  ${RADIANCE_COMMON_DIR}/readCSV.c
   ${RADIANCE_COMMON_DIR}/readfargs.c
   ${RADIANCE_COMMON_DIR}/readmesh.c
   ${RADIANCE_COMMON_DIR}/readobj.c
@@ -110,7 +111,7 @@ if(UNIX)
 	list(APPEND rtrad_SOURCES ${RADIANCE_COMMON_DIR}/strnstr.c ${RADIANCE_COMMON_DIR}/strlcpy.c)
   endif()
 else()
-	list(APPEND rtrad_SOURCES ${RADIANCE_COMMON_DIR}/win_process.c ${RADIANCE_COMMON_DIR}/win_popen.c ${RADIANCE_COMMON_DIR}/win_usleep.c ${RADIANCE_COMMON_DIR}/strnstr.c ${RADIANCE_COMMON_DIR}/strlcpy.c)
+	list(APPEND rtrad_SOURCES ${RADIANCE_COMMON_DIR}/win_process.c ${RADIANCE_COMMON_DIR}/win_popen.c ${RADIANCE_COMMON_DIR}/win_usleep.c ${RADIANCE_COMMON_DIR}/strnstr.c ${RADIANCE_COMMON_DIR}/strlcpy.c ${RADIANCE_COMMON_DIR}/random.c)
 endif()
 
 add_library(rtrad STATIC ${rtrad_SOURCES})
